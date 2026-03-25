@@ -83,6 +83,8 @@ export interface OrderResult {
   is_cancelled: boolean;
 }
 
+export type SpreadFilter = "tight" | "healthy" | "all";
+
 export interface DashboardState {
   balance: Balance | null;
   positions: Position[];
@@ -90,6 +92,7 @@ export interface DashboardState {
   rules: Rule[];
   logs: string[];
   wsConnected: boolean;
+  spreadFilter: SpreadFilter;
 }
 
 export type WsState = "disconnected" | "connecting" | "connected";

@@ -1,4 +1,4 @@
-import type { DashboardState, Rule } from "./types.ts";
+import type { DashboardState, Rule, SpreadFilter } from "./types.ts";
 import { RulesEngine } from "./rules.ts";
 
 // ANSI escape codes
@@ -40,6 +40,7 @@ export class Dashboard {
   private tickRate = 0;
   private tickInterval: ReturnType<typeof setInterval> | null = null;
   private lastRenderMs = 0;
+  private admittedSymbols = new Set<string>();
   onQuit: (() => void) | null = null;
 
   constructor(
@@ -142,6 +143,7 @@ export class Dashboard {
     out += this.line(`  ${BOLD}Navigation${RESET}`);
     out += this.line(`    ${CYAN}h${RESET}  Toggle this help view`);
     out += this.line(`    ${CYAN}q${RESET}  Quit the dashboard`);
+    out += this.line(`    ${CYAN}f${RESET}  Cycle spread filter (tight → healthy → all)`);
     out += this.line("");
     out += this.line(`  ${BOLD}Rules${RESET}`);
     out += this.line(`    ${CYAN}r${RESET}  Add a new auto-trade rule`);
@@ -216,9 +218,11 @@ export class Dashboard {
     out += this.divider();
 
     // Live Prices
-    out += this.line(`  ${BOLD}Live Prices${RESET}`);
+    const filterLabel = this.spreadFilterLabel();
+    out += this.line(`  ${BOLD}Live Prices${RESET} ${DIM}[${filterLabel}]${RESET}`);
     out += this.line(`  ${"#".padEnd(4)} ${"Symbol".padEnd(40)} ${"Bid".padEnd(8)} ${"Ask".padEnd(8)} ${"Spread".padEnd(8)}`);
 
+    const spreadThreshold = this.spreadThreshold();
     let priceRowCount = 0;
     const maxPriceRows = Math.max(3, maxRows - 18 - this.state.rules.length);
     for (const sym of this.symbolList) {
@@ -227,7 +231,12 @@ export class Dashboard {
       if (!t) continue;
       const bid = parseFloat(t.bestBid) || 0;
       const ask = parseFloat(t.bestAsk) || 0;
+      if (bid === 0 && ask === 0) continue;
       const spread = ask - bid;
+      if (!this.admittedSymbols.has(sym)) {
+        if (spreadThreshold !== null && spread >= spreadThreshold) continue;
+        this.admittedSymbols.add(sym);
+      }
       const spreadColor = spread < 0.1 ? GREEN : spread < 0.3 ? YELLOW : RED;
       const idx = (priceRowCount + 1).toString();
       out += this.line(`  ${idx.padEnd(4)} ${sym.padEnd(40)} ${GREEN}${t.bestBid.padEnd(8)}${RESET} ${RED}${t.bestAsk.padEnd(8)}${RESET} ${spreadColor}${spread.toFixed(2).padEnd(8)}${RESET}`);
@@ -280,7 +289,8 @@ export class Dashboard {
     } else {
       const wsStatus = this.state.wsConnected ? `${GREEN}connected${RESET}` : `${RED}disconnected${RESET}`;
       const time = new Date().toLocaleTimeString();
-      out += this.line(`  ${DIM}[h]elp [q]uit [r]ule [d]elete [t]oggle${RESET} | WS: ${wsStatus} | ${time}`);
+      const filterMode = this.state.spreadFilter;
+      out += this.line(`  ${DIM}[h]elp [q]uit [r]ule [d]elete [t]oggle [f]ilter${RESET} | Filter: ${CYAN}${filterMode}${RESET} | WS: ${wsStatus} | ${time}`);
     }
 
     // Clear remaining lines
@@ -343,6 +353,9 @@ export class Dashboard {
         break;
       case "t":
         this.handleToggle();
+        break;
+      case "f":
+        this.cycleSpreadFilter();
         break;
     }
   }
@@ -482,6 +495,30 @@ export class Dashboard {
     this.state.logs.push("Enter rule # to delete, then press Enter");
     if (this.state.logs.length > 5) this.state.logs.shift();
     this.render();
+  }
+
+  private cycleSpreadFilter(): void {
+    const order: SpreadFilter[] = ["tight", "healthy", "all"];
+    const idx = order.indexOf(this.state.spreadFilter);
+    this.state.spreadFilter = order[(idx + 1) % order.length]!;
+    this.admittedSymbols.clear();
+    this.render();
+  }
+
+  private spreadThreshold(): number | null {
+    switch (this.state.spreadFilter) {
+      case "tight": return 0.10;
+      case "healthy": return 0.30;
+      case "all": return null;
+    }
+  }
+
+  private spreadFilterLabel(): string {
+    switch (this.state.spreadFilter) {
+      case "tight": return "tight ≤0.10";
+      case "healthy": return "healthy ≤0.30";
+      case "all": return "all";
+    }
   }
 
   private handleToggle(): void {

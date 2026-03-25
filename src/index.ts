@@ -51,6 +51,7 @@ try {
     rules: engine.getRules(),
     logs: [],
     wsConnected: false,
+    spreadFilter: "tight",
   };
 
   const dashboard = new Dashboard(state, engine);
