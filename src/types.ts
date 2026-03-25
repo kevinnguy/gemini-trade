@@ -26,3 +26,77 @@ export interface Position {
   quantity: string;
   avgPrice: string;
 }
+
+export interface RawBookTicker {
+  s: string;
+  b: string;
+  a: string;
+  B: string;
+  A: string;
+}
+
+export interface BookTicker {
+  symbol: string;
+  bestBid: string;
+  bestAsk: string;
+  bidQty: string;
+  askQty: string;
+}
+
+export interface Balance {
+  type: string;
+  currency: string;
+  amount: string;
+  available: string;
+  availableForWithdrawal: string;
+}
+
+export interface Rule {
+  id: string;
+  symbol: string;
+  condition: "below" | "above";
+  price: string;
+  side: "BUY" | "SELL";
+  outcome: "YES" | "NO";
+  quantity: string;
+  enabled: boolean;
+  triggered: boolean;
+}
+
+export interface OrderParams {
+  symbol: string;
+  side: "buy" | "sell";
+  type: "exchange limit";
+  price: string;
+  quantity: string;
+  options: string[];
+}
+
+export interface OrderResult {
+  order_id: string;
+  symbol: string;
+  side: string;
+  price: string;
+  original_amount: string;
+  executed_amount: string;
+  is_live: boolean;
+  is_cancelled: boolean;
+}
+
+export interface DashboardState {
+  balance: Balance | null;
+  positions: Position[];
+  tickers: Map<string, BookTicker>;
+  rules: Rule[];
+  logs: string[];
+  wsConnected: boolean;
+}
+
+export type WsState = "disconnected" | "connecting" | "connected";
+
+export interface WsEvents {
+  bookTicker: (data: BookTicker) => void;
+  open: () => void;
+  close: (code: number, reason: string) => void;
+  error: (err: Error) => void;
+}
